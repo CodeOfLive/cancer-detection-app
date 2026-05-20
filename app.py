@@ -10,6 +10,9 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+# ✅ EKLENDİ: Performans metrikleri için sklearn import
+from sklearn.metrics import f1_score, precision_score, recall_score, accuracy_score, confusion_matrix
+
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 32 * 1024 * 1024
 app.config["SQLALCHEMY_DATABASE_URI"] = os.environ.get("DATABASE_URL")
@@ -58,7 +61,7 @@ class AdminUser(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     username = db.Column(db.String(50), unique=True, nullable=False)
     password_hash = db.Column(db.String(256), nullable=False)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    created_at = db.Column(DateTime, default=datetime.utcnow)
     is_active = db.Column(db.Boolean, default=True)
     def set_password(self, password):
         self.password_hash = generate_password_hash(password)
@@ -471,8 +474,6 @@ def get_metrics():
         print(f"❌ Metrics error: {e}")
         traceback.print_exc()
         return jsonify({"error": str(e)}), 500
-
-jobs = {}
 
 # 🚀 BAŞLANGIÇ
 if __name__ == "__main__":
