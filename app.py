@@ -180,46 +180,70 @@ def migrate_database():
 migrate_database()
 
 
-# 📊 METRİK HESAPLAMA HELPER FONKSİYONU (Dashboard & API için ortak)
+# 📊 METRİK HESAPLAMA HELPER FONKSİYONU (Güncellenmiş versiyon)
 def calculate_metrics():
     try:
+        # Sadece tamamlanan analizleri al
         uploads = ImageUpload.query.filter_by(status="completed").all()
         y_true, y_pred = [], []
         
         for u in uploads:
-            name = u.original_name.lower()
+            name = u.original_name.lower().replace('_', '').replace('-', '')  # Alt çizgi/tire kaldır, karşılaştırmayı kolaylaştır
             
-            # ✅ GENİŞLETİLDİ: Daha fazla dosya ismi pattern'i tanısın
-            # Kanser (1): colon_aca, cancer, colonca, colonaca, coloncancer
-            if "colon_aca" in name or "cancer" in name or "colonca" in name or "colonaca" in name:
-                y_true.append(1)
-            # Normal (0): colon_n, colonn, normal, colonnormal
-            elif "colon_n" in name or "colonn" in name or "normal" in name or "colonnormal" in name:
-                y_true.append(0)
+            # ✅ GENİŞLETİLMİŞ KANSER PATTERN'LERİ
+            # colon_aca, colonca, colonaca, aca, cancer, malign, tumor içerenler
+            is_cancer = any(pattern in name for pattern in [
+                'colonaca', 'colonca', 'aca', 'cancer', 'malign', 'tumor', 'kanser'
+            ])
+            
+            # ✅ GENİŞLETİLMİŞ NORMAL PATTERN'LERİ  
+            # colon_n, colonn, colonnormal, normal, benign içerenler
+            is_normal = any(pattern in name for pattern in [
+                'colonn', 'colonnormal', 'normal', 'benign', 'sağlıklı'
+            ])
+            
+            if is_cancer:
+                y_true.append(1)  # Kanser
+                print(f"✅ [KANSER] {u.original_name} -> label=1")
+            elif is_normal:
+                y_true.append(0)  # Normal
+                print(f"✅ [NORMAL] {u.original_name} -> label=0")
             else:
-                # Debug için konsola yaz (Render loglarında görürsün)
-                print(f"⚠️  Etiketi bilinmeyen dosya atlandı: {u.original_name}")
+                # Etiketi tanınmayan dosyayı atla ve logla
+                print(f"⚠️  [ATLANDI] {u.original_name} -> etiket bilinmiyor")
                 continue
             
             # Tahmin: cancer_ratio > %50 ise Kanser (1), değilse Normal (0)
-            y_pred.append(1 if u.cancer_ratio > 50 else 0)
+            pred = 1 if u.cancer_ratio > 50 else 0
+            y_pred.append(pred)
+            print(f"   🎯 Tahmin: cancer_ratio={u.cancer_ratio}% -> pred={pred}")
+        
+        # Debug: Toplam kaç örnek işlendi?
+        print(f"📊 Metrics: {len(y_true)} etiketli örnek bulundu. y_true={y_true}, y_pred={y_pred}")
         
         # En az 2 etiketli örnek olmadan metrik hesaplanamaz
         if len(y_true) < 2:
+            print("⚠️  Yetersiz örnek, metrik hesaplanamadı.")
             return None
+        
+        # Metrikleri hesapla
+        from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, confusion_matrix
         
         return {
             "accuracy": round(accuracy_score(y_true, y_pred), 4),
             "precision": round(precision_score(y_true, y_pred, zero_division=0), 4),
             "recall": round(recall_score(y_true, y_pred, zero_division=0), 4),
             "f1_score": round(f1_score(y_true, y_pred, zero_division=0), 4),
-            "total_samples": len(y_true)
+            "confusion_matrix": confusion_matrix(y_true, y_pred, labels=[0,1]).tolist(),  # ✅ 2x2 matrix garantisi
+            "total_samples": len(y_true),
+            "y_true": y_true,  # Debug için
+            "y_pred": y_pred   # Debug için
         }
     except Exception as e:
         print(f"❌ Metrics calculation error: {e}")
-        return None  # Hata olursa dashboard çökmesin, N/A göstersin
-
-
+        import traceback
+        traceback.print_exc()
+        return None
 
 # ✅ JOBS DICTIONARY - ROUTE'LARDAN ÖNCE TANIMLANMALI!
 jobs = {}
