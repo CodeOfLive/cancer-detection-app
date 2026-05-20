@@ -10,7 +10,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-# ✅ EKLENDİ: Performans metrikleri için sklearn import
+# ✅ Performans metrikleri için sklearn import
 from sklearn.metrics import f1_score, precision_score, recall_score, accuracy_score, confusion_matrix
 
 app = Flask(__name__)
@@ -61,7 +61,7 @@ class AdminUser(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     username = db.Column(db.String(50), unique=True, nullable=False)
     password_hash = db.Column(db.String(256), nullable=False)
-    created_at = db.Column(DateTime, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)  # ✅ DÜZELTİLDİ: db.DateTime
     is_active = db.Column(db.Boolean, default=True)
     def set_password(self, password):
         self.password_hash = generate_password_hash(password)
