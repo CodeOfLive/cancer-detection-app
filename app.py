@@ -179,6 +179,48 @@ def migrate_database():
 # ✅ MIGRATION'I HEMEN ÇALIŞTIR
 migrate_database()
 
+
+# 📊 METRİK HESAPLAMA HELPER FONKSİYONU (Dashboard & API için ortak)
+def calculate_metrics():
+    try:
+        uploads = ImageUpload.query.filter_by(status="completed").all()
+        y_true, y_pred = [], []
+        
+        for u in uploads:
+            name = u.original_name.lower()
+            
+            # ✅ GENİŞLETİLDİ: Daha fazla dosya ismi pattern'i tanısın
+            # Kanser (1): colon_aca, cancer, colonca, colonaca, coloncancer
+            if "colon_aca" in name or "cancer" in name or "colonca" in name or "colonaca" in name:
+                y_true.append(1)
+            # Normal (0): colon_n, colonn, normal, colonnormal
+            elif "colon_n" in name or "colonn" in name or "normal" in name or "colonnormal" in name:
+                y_true.append(0)
+            else:
+                # Debug için konsola yaz (Render loglarında görürsün)
+                print(f"⚠️  Etiketi bilinmeyen dosya atlandı: {u.original_name}")
+                continue
+            
+            # Tahmin: cancer_ratio > %50 ise Kanser (1), değilse Normal (0)
+            y_pred.append(1 if u.cancer_ratio > 50 else 0)
+        
+        # En az 2 etiketli örnek olmadan metrik hesaplanamaz
+        if len(y_true) < 2:
+            return None
+        
+        return {
+            "accuracy": round(accuracy_score(y_true, y_pred), 4),
+            "precision": round(precision_score(y_true, y_pred, zero_division=0), 4),
+            "recall": round(recall_score(y_true, y_pred, zero_division=0), 4),
+            "f1_score": round(f1_score(y_true, y_pred, zero_division=0), 4),
+            "total_samples": len(y_true)
+        }
+    except Exception as e:
+        print(f"❌ Metrics calculation error: {e}")
+        return None  # Hata olursa dashboard çökmesin, N/A göstersin
+
+
+
 # ✅ JOBS DICTIONARY - ROUTE'LARDAN ÖNCE TANIMLANMALI!
 jobs = {}
 
@@ -403,11 +445,17 @@ def dashboard():
         low_risk = ImageUpload.query.filter_by(risk_level="düşük").count()
         today = ImageUpload.query.filter(db.func.date(ImageUpload.uploaded_at) == datetime.utcnow().date()).count()
         recent = ImageUpload.query.order_by(ImageUpload.uploaded_at.desc()).limit(10).all()
-        return render_template("dashboard.html", stats={"total": total, "high_risk": high_risk, "medium_risk": medium_risk, "low_risk": low_risk, "today": today}, recent=recent)
+        
+        # ✅ Metrikleri hesapla ve template'e gönder
+        metrics = calculate_metrics()
+        
+        return render_template("dashboard.html", 
+                             stats={"total": total, "high_risk": high_risk, "medium_risk": medium_risk, "low_risk": low_risk, "today": today}, 
+                             recent=recent, 
+                             metrics=metrics)  # ← EKLENDİ
     except Exception as e:
         print(f"❌ Dashboard hatası: {e}")
         return render_template("admin/login.html", error=f"Dashboard yüklenemedi: {str(e)[:100]}..."), 500
-
 # ⚠️ HATA YÖNETİCİLERİ
 @app.errorhandler(500)
 def internal_error(error):
@@ -435,7 +483,6 @@ def bad_request(error):
         return jsonify({"error": "Geçersiz istek"}), 400
     return abort(400)
 
-# 📊 PERFORMANS METRİKLERİ ENDPOINT'İ
 # 📊 PERFORMANS METRİKLERİ ENDPOINT'İ
 @app.route("/api/metrics", methods=["GET"])
 @admin_required
