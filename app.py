@@ -433,34 +433,31 @@ def bad_request(error):
     return abort(400)
 
 # 📊 PERFORMANS METRİKLERİ ENDPOINT'İ
-from sklearn.metrics import f1_score, precision_score, recall_score, accuracy_score, confusion_matrix
-
 @app.route("/api/metrics", methods=["GET"])
 @admin_required
 @csrf.exempt
 def get_metrics():
-    """Veritabanındaki tamamlanan analizlerden F1, Precision, Recall, Accuracy hesaplar"""
+    """Veritabanındaki analizlerden F1, Precision, Recall, Accuracy hesaplar"""
     try:
         uploads = ImageUpload.query.filter_by(status="completed").all()
         y_true, y_pred = [], []
         
         for u in uploads:
-            # 1️⃣ Gerçek etiketi dosya adından çıkar (colon_aca=1, colon_n=0)
+            # Gerçek etiketi dosya adından çıkar
             name = u.original_name.lower()
             if "colon_aca" in name or "cancer" in name:
                 y_true.append(1)
             elif "colon_n" in name or "normal" in name:
                 y_true.append(0)
             else:
-                continue  # Etiketi belli olmayanları atla
+                continue  # Etiketi bilinmeyenleri atla
             
-            # 2️⃣ Tahmini cancer_ratio'dan çıkar (%50 eşik değeri)
+            # Tahmini cancer_ratio'dan çıkar (%50 eşik)
             y_pred.append(1 if u.cancer_ratio > 50 else 0)
         
         if len(y_true) < 2:
-            return jsonify({"error": "Yeterli etiketli veri bulunamadı. En az 2 colon_aca/colon_n örneği gerekli."}), 400
+            return jsonify({"error": "Yeterli etiketli veri bulunamadı."}), 400
         
-        # 3️⃣ Metrikleri hesapla
         return jsonify({
             "total_samples": len(y_true),
             "accuracy": round(accuracy_score(y_true, y_pred), 4),
@@ -474,6 +471,8 @@ def get_metrics():
         print(f"❌ Metrics error: {e}")
         traceback.print_exc()
         return jsonify({"error": str(e)}), 500
+
+jobs = {}
 
 # 🚀 BAŞLANGIÇ
 if __name__ == "__main__":
