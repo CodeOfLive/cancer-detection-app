@@ -180,67 +180,63 @@ def migrate_database():
 migrate_database()
 
 
-# 📊 METRİK HESAPLAMA HELPER FONKSİYONU (Güncellenmiş versiyon)
+# 📊 METRİK HESAPLAMA HELPER FONKSİYONU (EN STABİL VERSİYON)
+# Import'ları fonksiyon dışına aldık (daha güvenli)
+from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, confusion_matrix
+
 def calculate_metrics():
+    print("🔍 calculate_metrics fonksiyonu ÇALIŞTI!")  # ← Debug log 1
+    
     try:
-        # Sadece tamamlanan analizleri al
         uploads = ImageUpload.query.filter_by(status="completed").all()
+        print(f"📦 Toplam {len(uploads)} analiz bulundu.")  # ← Debug log 2
+        
         y_true, y_pred = [], []
         
         for u in uploads:
-            name = u.original_name.lower().replace('_', '').replace('-', '')  # Alt çizgi/tire kaldır, karşılaştırmayı kolaylaştır
+            name = u.original_name.lower()
             
-            # ✅ GENİŞLETİLMİŞ KANSER PATTERN'LERİ
-            # colon_aca, colonca, colonaca, aca, cancer, malign, tumor içerenler
-            is_cancer = any(pattern in name for pattern in [
-                'colonaca', 'colonca', 'aca', 'cancer', 'malign', 'tumor', 'kanser'
-            ])
+            # ✅ BASİT VE NET PATTERN EŞLEŞTİRME
+            # Kanser: colon_aca, colonca, cancer, aca, malign, tumor, kanser
+            if any(p in name for p in ['colonaca', 'colonca', 'aca', 'cancer', 'malign', 'tumor', 'kanser']):
+                y_true.append(1)
+                print(f"✅ [KANSER] {u.original_name} -> label=1, ratio={u.cancer_ratio}%")
             
-            # ✅ GENİŞLETİLMİŞ NORMAL PATTERN'LERİ  
-            # colon_n, colonn, colonnormal, normal, benign içerenler
-            is_normal = any(pattern in name for pattern in [
-                'colonn', 'colonnormal', 'normal', 'benign', 'sağlıklı'
-            ])
+            # Normal: colon_n, colonn, normal, benign, sağlıklı
+            elif any(p in name for p in ['colonn', 'colonnormal', 'normal', 'benign', 'sağlıklı']):
+                y_true.append(0)
+                print(f"✅ [NORMAL] {u.original_name} -> label=0, ratio={u.cancer_ratio}%")
             
-            if is_cancer:
-                y_true.append(1)  # Kanser
-                print(f"✅ [KANSER] {u.original_name} -> label=1")
-            elif is_normal:
-                y_true.append(0)  # Normal
-                print(f"✅ [NORMAL] {u.original_name} -> label=0")
             else:
-                # Etiketi tanınmayan dosyayı atla ve logla
                 print(f"⚠️  [ATLANDI] {u.original_name} -> etiket bilinmiyor")
                 continue
             
-            # Tahmin: cancer_ratio > %50 ise Kanser (1), değilse Normal (0)
+            # Tahmin: cancer_ratio > %50 ise Kanser (1)
             pred = 1 if u.cancer_ratio > 50 else 0
             y_pred.append(pred)
-            print(f"   🎯 Tahmin: cancer_ratio={u.cancer_ratio}% -> pred={pred}")
         
-        # Debug: Toplam kaç örnek işlendi?
-        print(f"📊 Metrics: {len(y_true)} etiketli örnek bulundu. y_true={y_true}, y_pred={y_pred}")
+        print(f"📊 İşlenen örnekler: y_true={y_true}, y_pred={y_pred}")  # ← Debug log 3
         
-        # En az 2 etiketli örnek olmadan metrik hesaplanamaz
         if len(y_true) < 2:
-            print("⚠️  Yetersiz örnek, metrik hesaplanamadı.")
+            print("⚠️  Yetersiz örnek (<2), metrik hesaplanamadı.")
             return None
         
-        # Metrikleri hesapla
-        from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, confusion_matrix
+        # 2x2 confusion matrix garantisi için labels=[0,1] ekledik
+        cm = confusion_matrix(y_true, y_pred, labels=[0,1]).tolist()
         
         return {
             "accuracy": round(accuracy_score(y_true, y_pred), 4),
             "precision": round(precision_score(y_true, y_pred, zero_division=0), 4),
             "recall": round(recall_score(y_true, y_pred, zero_division=0), 4),
             "f1_score": round(f1_score(y_true, y_pred, zero_division=0), 4),
-            "confusion_matrix": confusion_matrix(y_true, y_pred, labels=[0,1]).tolist(),  # ✅ 2x2 matrix garantisi
+            "confusion_matrix": cm,
             "total_samples": len(y_true),
-            "y_true": y_true,  # Debug için
-            "y_pred": y_pred   # Debug için
+            "y_true": y_true,
+            "y_pred": y_pred
         }
+        
     except Exception as e:
-        print(f"❌ Metrics calculation error: {e}")
+        print(f"❌ calculate_metrics HATA: {e}")
         import traceback
         traceback.print_exc()
         return None
