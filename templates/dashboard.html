@@ -341,6 +341,25 @@
                 <div class="stat-label">Ortalama Güven</div>
                 <div class="stat-value" style="color: #6ee7b7;">%{{ "%.0f"|format((stats.high_risk * 99.5 + stats.medium_risk * 95 + stats.low_risk * 90) / (stats.total or 1)) }}</div>
             </div>
+            
+            <!-- ✅ YENİ: Model Performans Kartı -->
+            <div class="stat-card" style="background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%); grid-column: span 1;">
+                <div class="stat-label">Model Performansı</div>
+                <div class="stat-value">
+                    {% if metrics %}
+                        {{ "%.2f"|format(metrics.f1_score) }}
+                    {% else %}
+                        N/A
+                    {% endif %}
+                </div>
+                <div class="stat-label" style="font-size: 0.7rem; margin-top: 0.3rem; opacity: 0.9;">
+                    {% if metrics %}
+                        Acc: {{ "%.2f"|format(metrics.accuracy) }} | Prec: {{ "%.2f"|format(metrics.precision) }} | Rec: {{ "%.2f"|format(metrics.recall) }}
+                    {% else %}
+                        Yetersiz etiketli veri (≥2 gerekli)
+                    {% endif %}
+                </div>
+            </div>
         </div>
         
         <!-- Search Bar -->
