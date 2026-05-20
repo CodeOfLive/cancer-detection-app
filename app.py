@@ -61,7 +61,7 @@ class AdminUser(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     username = db.Column(db.String(50), unique=True, nullable=False)
     password_hash = db.Column(db.String(256), nullable=False)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)  # ✅ DÜZELTİLDİ: db.DateTime
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
     is_active = db.Column(db.Boolean, default=True)
     def set_password(self, password):
         self.password_hash = generate_password_hash(password)
@@ -179,17 +179,13 @@ def migrate_database():
 # ✅ MIGRATION'I HEMEN ÇALIŞTIR
 migrate_database()
 
-
 # 📊 METRİK HESAPLAMA HELPER FONKSİYONU (EN STABİL VERSİYON)
-# Import'ları fonksiyon dışına aldık (daha güvenli)
-from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, confusion_matrix
-
 def calculate_metrics():
-    print("🔍 calculate_metrics fonksiyonu ÇALIŞTI!")  # ← Debug log 1
+    print("🔍 calculate_metrics fonksiyonu ÇALIŞTI!")
     
     try:
         uploads = ImageUpload.query.filter_by(status="completed").all()
-        print(f"📦 Toplam {len(uploads)} analiz bulundu.")  # ← Debug log 2
+        print(f"📦 Toplam {len(uploads)} analiz bulundu.")
         
         y_true, y_pred = [], []
         
@@ -215,7 +211,7 @@ def calculate_metrics():
             pred = 1 if u.cancer_ratio > 50 else 0
             y_pred.append(pred)
         
-        print(f"📊 İşlenen örnekler: y_true={y_true}, y_pred={y_pred}")  # ← Debug log 3
+        print(f"📊 İşlenen örnekler: y_true={y_true}, y_pred={y_pred}")
         
         if len(y_true) < 2:
             print("⚠️  Yetersiz örnek (<2), metrik hesaplanamadı.")
@@ -472,10 +468,11 @@ def dashboard():
         return render_template("dashboard.html", 
                              stats={"total": total, "high_risk": high_risk, "medium_risk": medium_risk, "low_risk": low_risk, "today": today}, 
                              recent=recent, 
-                             metrics=metrics)  # ← EKLENDİ
+                             metrics=metrics)
     except Exception as e:
         print(f"❌ Dashboard hatası: {e}")
         return render_template("admin/login.html", error=f"Dashboard yüklenemedi: {str(e)[:100]}..."), 500
+
 # ⚠️ HATA YÖNETİCİLERİ
 @app.errorhandler(500)
 def internal_error(error):
@@ -503,57 +500,75 @@ def bad_request(error):
         return jsonify({"error": "Geçersiz istek"}), 400
     return abort(400)
 
-# 📊 PERFORMANS METRİKLERİ ENDPOINT'İ
-@app.route("/api/metrics", methods=["GET"])
+# 📊 YENİ PERFORMANS METRİKLERİ ENDPOINT'İ (v2) - CACHE TEMİZLİĞİ İÇİN
+@app.route("/api/metrics-v2", methods=["GET"])
 @admin_required
 @csrf.exempt
-def get_metrics():
-    """Veritabanındaki analizlerden F1, Precision, Recall, Accuracy hesaplar"""
+def get_metrics_v2():
+    """
+    v2: Yeni endpoint, yeni cache, yeni başlangıç.
+    Dashboard'daki calculate_metrics() ile aynı mantığı kullanır.
+    """
+    print("🚀 /api/metrics-v2 endpoint'i TETİKLENDİ!")
+    print(f"🔍 Toplam Upload kaydı: {ImageUpload.query.count()}")
+    
     try:
         uploads = ImageUpload.query.filter_by(status="completed").all()
         y_true, y_pred = [], []
         
         for u in uploads:
-            # Gerçek etiketi dosya adından çıkar (case-insensitive)
             name = u.original_name.lower()
             
-            # ✅ GÜNCELLENDİ: 'colonn' (bitişik) ve 'colon_n' (alt çizgili) ikisi de Normal kabul edilsin
-            if "colon_aca" in name or "cancer" in name:
-                y_true.append(1)  # Kanser
-            elif "colon_n" in name or "colonn" in name or "normal" in name:
-                y_true.append(0)  # Normal
+            # ✅ KANSER Patternleri (Genişletilmiş)
+            if any(p in name for p in ['colonaca', 'colonca', 'aca', 'cancer', 'malign', 'tumor', 'kanser']):
+                y_true.append(1)
+                print(f"✅ [KANSER] {u.original_name} (Ratio: {u.cancer_ratio}%)")
+            
+            # ✅ NORMAL Patternleri
+            elif any(p in name for p in ['colonn', 'colonnormal', 'normal', 'benign', 'sağlıklı']):
+                y_true.append(0)
+                print(f"✅ [NORMAL] {u.original_name} (Ratio: {u.cancer_ratio}%)")
+            
             else:
-                # Etiketi tanınmayan dosyaları atla (log için isteğe bağlı)
-                print(f"⚠️  Etiketi bilinmeyen dosya atlandı: {u.original_name}")
+                print(f"⚠️  [ATLANDI] {u.original_name} (Tanınmadı)")
                 continue
             
-            # Tahmini cancer_ratio'dan çıkar (%50 eşik değeri)
-            # cancer_ratio yüksekse -> Kanser (1), düşükse -> Normal (0)
-            y_pred.append(1 if u.cancer_ratio > 50 else 0)
+            # Tahmin: cancer_ratio > %50 ise Kanser (1)
+            pred = 1 if u.cancer_ratio > 50 else 0
+            y_pred.append(pred)
         
-        # En az 2 etiketli örnek olmadan metrik hesaplanamaz
+        print(f"📊 İşlenen Veri: y_true={y_true}, y_pred={y_pred}")
+        
         if len(y_true) < 2:
             return jsonify({
-                "error": "Yeterli etiketli veri bulunamadı.",
-                "found_samples": len(y_true),
-                "note": "Dosya isimlerinde 'colon_aca', 'colonn', 'colon_n' veya 'cancer', 'normal' geçmelidir."
+                "status": "insufficient_data", 
+                "message": "Metrik hesaplamak için en az 2 etiketli örnek (1 Normal + 1 Kanser) gereklidir.",
+                "found_samples": len(y_true)
             }), 400
         
-        # Metrikleri hesapla
+        # 2x2 Matrix garantisi için labels=[0,1] ekliyoruz
+        cm = confusion_matrix(y_true, y_pred, labels=[0,1]).tolist()
+        
         return jsonify({
+            "status": "success",
+            "version": "2.0",
             "total_samples": len(y_true),
             "accuracy": round(accuracy_score(y_true, y_pred), 4),
             "precision": round(precision_score(y_true, y_pred, zero_division=0), 4),
             "recall": round(recall_score(y_true, y_pred, zero_division=0), 4),
             "f1_score": round(f1_score(y_true, y_pred, zero_division=0), 4),
-            "confusion_matrix": confusion_matrix(y_true, y_pred).tolist(),
-            "threshold_used": 50.0,
-            "samples_used": y_true  # Debug için hangi etiketlerin kullanıldığını göster
+            "confusion_matrix": cm,
+            "debug": {
+                "y_true": y_true,
+                "y_pred": y_pred
+            }
         })
+        
     except Exception as e:
-        print(f"❌ Metrics error: {e}")
+        print(f"❌ Metrics-v2 HATA: {e}")
         traceback.print_exc()
-        return jsonify({"error": str(e)}), 500
+        return jsonify({"error": str(e), "status": "failed"}), 500
+
 # 🚀 BAŞLANGIÇ
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
