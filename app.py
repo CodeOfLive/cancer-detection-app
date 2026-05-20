@@ -176,9 +176,6 @@ def migrate_database():
         except Exception as e:
             print(f"⚠️ Migration hatası: {e}")
 
-# ✅ MIGRATION'I HEMEN ÇALIŞTIR
-migrate_database()
-
 # 📊 METRİK HESAPLAMA HELPER FONKSİYONU (EN STABİL VERSİYON)
 def calculate_metrics():
     print("🔍 calculate_metrics fonksiyonu ÇALIŞTI!")
@@ -571,5 +568,10 @@ def get_metrics_v2():
 
 # 🚀 BAŞLANGIÇ
 if __name__ == "__main__":
+    # ✅ Migration'ı sadece lokal çalıştırmada yap
+    # Render'da Gunicorn kullanıldığı için bu blok çalışmaz,
+    # ama migration zaten veritabanında yapılmış olacak.
+    migrate_database()
+    
     port = int(os.environ.get("PORT", 5000))
     app.run(host="0.0.0.0", port=port, debug=False)
