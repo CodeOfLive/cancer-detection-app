@@ -2,7 +2,8 @@
 
 Derin öğrenme tabanlı bu prototip, histopatolojik doku görüntülerini analiz ederek tahmini kanser risk seviyesi üretir. MobileNetV2 transfer learning mimarisi ile eğitilen model, görüntüyü patch'lere bölerek bölgesel inceleme yapar ve asenkron işleme altyapısı ile kullanıcı deneyimini optimize eder.
 
-🔗 **Canlı Demo:** [https://cancer-detection-app-otpt.onrender.com](https://cancer-detection-app-otpt.onrender.com)  
+🔗 **Canlı Demo:** [https://cancer-detection-app-otpt.onrender.com](https://cancer-detection-app-otpt.onrender.com)   
+Not: Render ücretsiz katmanında barındırıldığı için ilk istekte sunucunun uyanması ve TensorFlow modelinin yüklenmesi birkaç dakika sürebilir.
  **GitHub Repo:** [https://github.com/CodeOfLive/cancer-detection-app](https://github.com/CodeOfLive/cancer-detection-app)
 
 ## ✨ Özellikler
