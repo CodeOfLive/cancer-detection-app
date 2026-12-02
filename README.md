@@ -5,7 +5,7 @@ Derin öğrenme tabanlı bu prototip, histopatolojik doku görüntülerini anali
 🔗 **Canlı Demo:** [https://cancer-detection-app-otpt.onrender.com](https://cancer-detection-app-otpt.onrender.com)   
 >Not: Render ücretsiz katmanında barındırıldığı için ilk istekte sunucunun uyanması ve TensorFlow modelinin yüklenmesi birkaç dakika sürebilir.
 
-**GitHub Repo:** [https://github.com/CodeOfLive/cancer-detection-app](https://github.com/CodeOfLive/cancer-detection-app)
+🔗 **GitHub Repo:** [https://github.com/CodeOfLive/cancer-detection-app](https://github.com/CodeOfLive/cancer-detection-app)
 
 ## ✨ Özellikler
 - 🧠 **Patch Bazlı Analiz:** Görüntüyü 224x224 parçalara ayırarak bölgesel risk tespiti
